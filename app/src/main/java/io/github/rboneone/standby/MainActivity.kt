@@ -7,10 +7,12 @@ import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -41,6 +43,8 @@ import java.util.Locale
 class MainActivity : ComponentActivity() {
     private lateinit var store: Store
     private var sessions by mutableStateOf(emptyList<Session>())
+    private var hasAccess by mutableStateOf(false)
+    private var selected by mutableStateOf<Session?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -56,6 +60,7 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         sessions = store.sessions()
+        hasAccess = hasUsageAccess(this)
     }
 
     @androidx.compose.runtime.Composable
@@ -71,6 +76,14 @@ class MainActivity : ComponentActivity() {
         ) { start() }
 
         Scaffold { insets ->
+            val session = selected
+            if (session != null) {
+                BackHandler { selected = null }
+                DetailScreen(session, hasAccess, Modifier.fillMaxSize().padding(insets)) {
+                    selected = null
+                }
+                return@Scaffold
+            }
             LazyColumn(
                 modifier = Modifier.fillMaxSize().padding(insets),
                 contentPadding = PaddingValues(16.dp),
@@ -134,7 +147,7 @@ class MainActivity : ComponentActivity() {
     private fun SessionCard(s: Session) {
         val time = SimpleDateFormat("MM/dd HH:mm", Locale.TAIWAN).format(Date(s.startWallMs))
         val minutes = s.durationMs / 60_000
-        Card(Modifier.fillMaxWidth()) {
+        Card(Modifier.fillMaxWidth().clickable { selected = s }) {
             Column(Modifier.padding(16.dp)) {
                 Text(
                     "$time · ${minutes / 60} 小時 ${minutes % 60} 分",
@@ -143,6 +156,7 @@ class MainActivity : ComponentActivity() {
                 Text(s.levelText())
                 Text("深度睡眠 %.0f%%".format(s.deepSleepRatio * 100))
                 s.averageMa?.let { Text("平均電流 %.0f mA".format(it)) }
+                Text("查看 App 排行 ›", color = MaterialTheme.colorScheme.primary)
             }
         }
     }
