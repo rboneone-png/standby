@@ -15,8 +15,7 @@
 ## 發佈新版本
 修改 `gradle.properties` 的 `appVersion` 後推送，GitHub Actions 會自動建置並發佈。
 
-簽章需要兩個 repository secrets（Settings → Secrets and variables → Actions）：
-`KEYSTORE_BASE64`、`KEYSTORE_PASSWORD`（金鑰別名固定為 `standby`）。
-未設定時只建置測試版，不發佈。
+簽章金鑰固定在 `signing/standby.jks`，請勿更換，否則舊版無法覆蓋更新。
+此 repo 為公開，金鑰也是公開的，只從本 repo 的 Releases 下載安裝。
 
 規劃見 [docs/PLAN.md](docs/PLAN.md)。

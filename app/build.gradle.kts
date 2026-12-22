@@ -6,7 +6,6 @@ plugins {
 
 val appVersion = providers.gradleProperty("appVersion").get()
 val (major, minor, patch) = appVersion.split(".").map { it.toInt() }
-val keystorePath: String? = System.getenv("KEYSTORE_PATH")
 
 android {
     namespace = "io.github.rboneone.standby"
@@ -20,20 +19,19 @@ android {
         versionCode = major * 10000 + minor * 100 + patch
     }
 
+    // 自用 App：固定金鑰放在 repo，確保新版能直接覆蓋安裝。
     signingConfigs {
-        if (keystorePath != null) {
-            create("release") {
-                storeFile = file(keystorePath)
-                storePassword = System.getenv("KEYSTORE_PASSWORD")
-                keyAlias = "standby"
-                keyPassword = System.getenv("KEYSTORE_PASSWORD")
-            }
+        create("release") {
+            storeFile = rootProject.file("signing/standby.jks")
+            storePassword = "796b5dcb9b17fc0306ecc905ebb9c7dd"
+            keyAlias = "standby"
+            keyPassword = "796b5dcb9b17fc0306ecc905ebb9c7dd"
         }
     }
 
     buildTypes {
         release {
-            signingConfig = signingConfigs.findByName("release")
+            signingConfig = signingConfigs.getByName("release")
         }
     }
 
