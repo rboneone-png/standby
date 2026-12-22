@@ -31,6 +31,25 @@ jobs:
       - name: Test
         run: gradle testDebugUnitTest
 
+      - name: Build release APK
+        run: |
+          gradle assembleRelease
+          cp app/build/outputs/apk/release/app-release.apk "Standby-v$VERSION.apk"
+          "$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)/apksigner" verify --print-certs "Standby-v$VERSION.apk"
+
+      - name: Fetch previous and published APKs
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          PREV=$(gh release list --limit 20 --json tagName --jq '.[].tagName' | grep -vx "v$VERSION" | head -1)
+          gh release download "$PREV" -p '*.apk' -O previous.apk
+          # 本版已發佈時，安裝測試改用使用者實際下載到的檔案
+          if gh release view "v$VERSION" >/dev/null 2>&1; then
+            gh release download "v$VERSION" -p '*.apk' -O install.apk
+          else
+            cp "Standby-v$VERSION.apk" install.apk
+          fi
+
       - name: Enable KVM
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
@@ -43,13 +62,13 @@ jobs:
           api-level: 36
           target: google_apis
           arch: x86_64
-          script: gradle connectedDebugAndroidTest
-
-      - name: Build release APK
-        run: |
-          gradle assembleRelease
-          cp app/build/outputs/apk/release/app-release.apk "Standby-v$VERSION.apk"
-          "$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)/apksigner" verify --print-certs "Standby-v$VERSION.apk"
+          script: |
+            gradle connectedDebugAndroidTest
+            adb uninstall io.github.rboneone.standby || true
+            adb install previous.apk
+            adb install -r install.apk
+            adb shell am start -W -n io.github.rboneone.standby/.MainActivity
+            sleep 5 && adb shell pidof io.github.rboneone.standby
 
       - name: Publish release
         env:
