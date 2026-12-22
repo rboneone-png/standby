@@ -1,0 +1,99 @@
+package io.github.rboneone.standby
+
+/** 一個喚醒來源：[uid] 為 null 表示系統層級（核心、喚醒原因）。 */
+data class WakeSource(val uid: Int?, val name: String, val ms: Long, val count: Int)
+
+/** 鬧鐘喚醒次數，依套件彙總。 */
+data class AlarmWakeups(val pkg: String, val count: Int)
+
+data class BatteryStatsReport(
+    val summary: List<String>,
+    val appWakeLocks: List<WakeSource>,
+    val kernelWakeLocks: List<WakeSource>,
+    val wakeupReasons: List<WakeSource>,
+)
+
+private const val DURATION = """((?:\d+(?:ms|d|h|m|s) )+)"""
+private val APP_LOCK = Regex("""^\s*Wake lock (\S+) (.+): $DURATION\((\d+) times\)""")
+private val KERNEL_LOCK = Regex("""^\s*Kernel Wake lock (.+?)\s*: $DURATION\((\d+) times\)""")
+private val REASON = Regex("""^\s*Wakeup reason (.+): $DURATION\((\d+) times\)""")
+private val PART = Regex("""(\d+)(ms|d|h|m|s)""")
+private val SUMMARY_PREFIXES = listOf(
+    "Time on battery:", "Time on battery screen off:", "Total run time:",
+    "Screen off discharge:", "Device deep doze time:", "Device light doze time:",
+    "Screen off doze time:",
+)
+
+fun parseDuration(text: String): Long = PART.findAll(text).sumOf {
+    val n = it.groupValues[1].toLong()
+    n * when (it.groupValues[2]) {
+        "d" -> 86_400_000L
+        "h" -> 3_600_000L
+        "m" -> 60_000L
+        "s" -> 1_000L
+        else -> 1L
+    }
+}
+
+/** 解析 dumpsys 印出的 UID：1000、u0a123、u10s1000 等。 */
+fun parseUid(text: String): Int? {
+    text.toIntOrNull()?.let { return it }
+    val m = Regex("""u(\d+)([asi])(\d+)""").matchEntire(text) ?: return null
+    val (user, kind, id) = m.destructured
+    val appId = when (kind) {
+        "a" -> 10_000 + id.toInt()
+        "i" -> 99_000 + id.toInt()
+        else -> id.toInt()
+    }
+    return user.toInt() * 100_000 + appId
+}
+
+fun parseBatteryStats(lines: Sequence<String>): BatteryStatsReport {
+    val summary = LinkedHashMap<String, String>()
+    val apps = LinkedHashMap<Pair<Int?, String>, WakeSource>()
+    val kernel = LinkedHashMap<String, WakeSource>()
+    val reasons = LinkedHashMap<String, WakeSource>()
+    for (line in lines) {
+        val trimmed = line.trim()
+        SUMMARY_PREFIXES.firstOrNull { trimmed.startsWith(it) }?.let {
+            summary.putIfAbsent(it, trimmed)
+        }
+        APP_LOCK.find(line)?.let { m ->
+            val (uidText, name, time, count) = m.destructured
+            val uid = parseUid(uidText)
+            apps.putIfAbsent(uid to name, WakeSource(uid, name, parseDuration(time), count.toInt()))
+        }
+        KERNEL_LOCK.find(line)?.let { m ->
+            val (name, time, count) = m.destructured
+            kernel.putIfAbsent(name, WakeSource(null, name, parseDuration(time), count.toInt()))
+        }
+        REASON.find(line)?.let { m ->
+            val (name, time, count) = m.destructured
+            reasons.putIfAbsent(name, WakeSource(null, name, parseDuration(time), count.toInt()))
+        }
+    }
+    fun sorted(map: Map<*, WakeSource>) = map.values.sortedByDescending { it.ms }
+    return BatteryStatsReport(
+        summary.values.toList(),
+        sorted(apps),
+        sorted(kernel),
+        reasons.values.sortedByDescending { it.count },
+    )
+}
+
+private val ALARM_APP = Regex(
+    """^\s*(?:\*ACTIVE\* )?(u\d+[asi]\d+|\d+):(\S+) \+?\S+ running, (\d+) wakeups:"""
+)
+
+fun parseAlarms(lines: Sequence<String>): List<AlarmWakeups> {
+    // 同一 App 可能在不同段落重複出現，取最大值避免重複累加
+    val counts = HashMap<Pair<String, String>, Int>()
+    for (line in lines) {
+        val (uid, pkg, count) = ALARM_APP.find(line)?.destructured ?: continue
+        counts.merge(uid to pkg, count.toInt(), ::maxOf)
+    }
+    return counts.entries
+        .filter { it.value > 0 }
+        .map { AlarmWakeups(it.key.second, it.value) }
+        .sortedByDescending { it.count }
+}

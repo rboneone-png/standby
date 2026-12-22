@@ -15,6 +15,9 @@
 ## App 排行
 點任一筆紀錄可查看該段期間的網路流量與前景服務時間，需授予「使用情形存取權」。
 
+## 深度分析
+安裝並啟動 [Shizuku](https://github.com/RikkaApps/Shizuku/releases) 後，按「深度分析」可查看喚醒鎖、鬧鐘喚醒、核心喚醒鎖與喚醒原因。
+
 ## 發佈新版本
 修改 `gradle.properties` 的 `appVersion` 後推送，GitHub Actions 會自動建置並發佈。
 

@@ -45,6 +45,7 @@ class MainActivity : ComponentActivity() {
     private var sessions by mutableStateOf(emptyList<Session>())
     private var hasAccess by mutableStateOf(false)
     private var selected by mutableStateOf<Session?>(null)
+    private var deep by mutableStateOf(false)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -76,6 +77,11 @@ class MainActivity : ComponentActivity() {
         ) { start() }
 
         Scaffold { insets ->
+            if (deep) {
+                BackHandler { deep = false }
+                DeepScreen(Modifier.fillMaxSize().padding(insets)) { deep = false }
+                return@Scaffold
+            }
             val session = selected
             if (session != null) {
                 BackHandler { selected = null }
@@ -107,6 +113,12 @@ class MainActivity : ComponentActivity() {
                             } else start()
                         },
                     ) { Text(if (enabled) "停止記錄" else "開始記錄") }
+                }
+                item {
+                    OutlinedButton(
+                        modifier = Modifier.fillMaxWidth(),
+                        onClick = { deep = true },
+                    ) { Text("深度分析（Shizuku）") }
                 }
                 item { SetupCard() }
                 if (sessions.isEmpty()) {

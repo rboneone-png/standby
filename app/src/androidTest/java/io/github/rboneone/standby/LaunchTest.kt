@@ -58,12 +58,20 @@ class LaunchTest {
         assertTrue(loadReport(context, now - 60_000, System.currentTimeMillis()).services.isNotEmpty())
         store.add(Session(now - 3_600_000, 3_600_000, 600_000, 80, 78, 100_000))
         ActivityScenario.launch(MainActivity::class.java).use {
+            compose.onNode(hasScrollAction()).performScrollToNode(hasText("查看 App 排行 ›"))
             compose.onNodeWithText("查看 App 排行 ›").performClick()
             compose.waitUntil(10_000) {
                 runCatching { compose.onNodeWithText("網路流量（估計）").assertExists() }.isSuccess
             }
             // LazyColumn 只繪製可見項目，要捲到才找得到
             compose.onNode(hasScrollAction()).performScrollToNode(hasText("前景服務執行時間"))
+        }
+    }
+
+    @Test fun deepScreenExplainsShizukuWhenNotRunning() {
+        ActivityScenario.launch(MainActivity::class.java).use {
+            compose.onNodeWithText("深度分析（Shizuku）").performClick()
+            compose.onNodeWithText("重新檢查").assertExists()
         }
     }
 

@@ -72,12 +72,12 @@ private fun loadServices(context: Context, from: Long, to: Long): List<Activity>
         .sortedByDescending { it.ms }
 }
 
-private fun appName(context: Context, pkg: String): String = runCatching {
+fun appName(context: Context, pkg: String): String = runCatching {
     val pm = context.packageManager
     pm.getApplicationLabel(pm.getApplicationInfo(pkg, 0)).toString()
 }.getOrDefault(pkg)
 
-private fun uidName(context: Context, uid: Int): String = when (uid) {
+fun uidName(context: Context, uid: Int): String = when (uid) {
     NetworkStats.Bucket.UID_REMOVED -> "已移除的 App"
     NetworkStats.Bucket.UID_TETHERING -> "熱點分享"
     Process.SYSTEM_UID -> "Android 系統"

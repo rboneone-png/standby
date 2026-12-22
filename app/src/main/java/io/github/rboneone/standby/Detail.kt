@@ -73,11 +73,11 @@ fun DetailScreen(session: Session, hasAccess: Boolean, modifier: Modifier, onBac
 }
 
 @Composable
-private fun Heading(text: String) =
+fun Heading(text: String) =
     Text(text, Modifier.padding(top = 12.dp), style = MaterialTheme.typography.titleMedium)
 
 @Composable
-private fun Line(name: String, value: String) {
+fun Line(name: String, value: String) {
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         Text(name, Modifier.weight(1f))
         Text(value)
