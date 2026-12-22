@@ -1,0 +1,4 @@
+<resources>
+    <string name="app_name">待機分析</string>
+    <color name="icon_bg">#1B3A4B</color>
+</resources>
