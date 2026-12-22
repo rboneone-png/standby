@@ -52,7 +52,8 @@ class DumpFormatTest {
             assertTrue("unparsed:\n" + unparsed.joinToString("\n"), unparsed.isEmpty())
             assertTrue(
                 "power use not parsed:\n" +
-                    dump.substringAfter("Estimated power use", "(section missing)").take(2000),
+                    dump.substringAfter("Estimated power use", "(section missing)").lines()
+                        .take(60).joinToString("\n") { it.ifBlank { "<blank>" } },
                 stats.powerUse.isNotEmpty(),
             )
             assertTrue("no summary", stats.summary.isNotEmpty())
