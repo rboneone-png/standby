@@ -27,16 +27,24 @@ class DumpFormatTest {
             shell("input keyevent KEYCODE_SLEEP")
             Thread.sleep(2000)
             val lock = power.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "standby:test")
-            lock.acquire(10_000)
-            Thread.sleep(3000)
+            lock.acquire(20_000)
+            Thread.sleep(8000)
             lock.release()
             Thread.sleep(1000)
             val dump = shell("dumpsys batterystats --charged")
             val stats = parseBatteryStats(dump.lineSequence())
-            assertTrue(
-                "wake lock not parsed:\n" + dump.lines().filter { "standby" in it || "screen off" in it }.joinToString("\n"),
-                stats.appWakeLocks.any { it.name == "standby:test" && it.ms >= 2000 },
-            )
+            // 系統實際印出的喚醒鎖區段，每一行都必須解析得出來
+            val section = dump.lines()
+                .dropWhile { it.trim() != "All partial wake locks:" }
+                .drop(1)
+                .takeWhile { it.trim().startsWith("Wake lock ") || it.trim().startsWith("TOTAL ") }
+                .filter { it.trim().startsWith("Wake lock ") }
+            val context = dump.lines()
+                .filter { "Wake lock" in it || "wake lock" in it || "screen off" in it }
+                .take(40).joinToString("\n")
+            assertTrue("no partial wake lock section:\n$context", section.isNotEmpty())
+            val unparsed = section.filter { parseBatteryStats(sequenceOf(it)).appWakeLocks.isEmpty() }
+            assertTrue("unparsed:\n" + unparsed.joinToString("\n"), unparsed.isEmpty())
             assertTrue("no summary", stats.summary.isNotEmpty())
             val alarms = shell("dumpsys alarm")
             assertTrue(
