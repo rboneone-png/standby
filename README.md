@@ -18,6 +18,9 @@
 ## 深度分析
 安裝並啟動 [Shizuku](https://github.com/RikkaApps/Shizuku/releases) 後，按「深度分析」可查看喚醒鎖、鬧鐘喚醒、核心喚醒鎖與喚醒原因。
 
+## 判斷、比較與匯出
+紀錄詳情與深度分析會列出可能原因和建議（門檻為經驗值）。主畫面可設定比較點比較前後表現，並匯出 CSV。
+
 ## 發佈新版本
 修改 `gradle.properties` 的 `appVersion` 後推送，GitHub Actions 會自動建置並發佈。
 

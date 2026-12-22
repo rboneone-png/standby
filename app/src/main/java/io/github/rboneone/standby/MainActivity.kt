@@ -1,6 +1,7 @@
 package io.github.rboneone.standby
 
 import android.Manifest
+import android.content.ClipData
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
@@ -36,6 +37,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import androidx.core.content.FileProvider
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -46,6 +48,7 @@ class MainActivity : ComponentActivity() {
     private var hasAccess by mutableStateOf(false)
     private var selected by mutableStateOf<Session?>(null)
     private var deep by mutableStateOf(false)
+    private var marker by mutableStateOf(0L)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -61,6 +64,7 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         sessions = store.sessions()
+        marker = store.markerMs
         hasAccess = hasUsageAccess(this)
     }
 
@@ -127,7 +131,13 @@ class MainActivity : ComponentActivity() {
                 if (sessions.isEmpty()) {
                     item { Text("尚無紀錄。拔掉充電器，熄屏至少 10 分鐘後再回來查看。") }
                 }
+                if (sessions.isNotEmpty()) item { CompareCard() }
                 items(sessions) { SessionCard(it) }
+                if (sessions.isNotEmpty()) {
+                    item {
+                        OutlinedButton(onClick = { exportCsv() }) { Text("匯出紀錄（CSV）") }
+                    }
+                }
                 if (sessions.isNotEmpty()) {
                     item {
                         OutlinedButton(onClick = {
@@ -138,6 +148,49 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+    }
+
+    @androidx.compose.runtime.Composable
+    private fun CompareCard() {
+        Card(Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(16.dp)) {
+                Text("前後比較", style = MaterialTheme.typography.titleMedium)
+                if (marker == 0L) {
+                    Text("改設定或移除 App 前按一下，之後比較前後的待機表現。")
+                } else {
+                    val (after, before) = sessions.partition { it.startWallMs >= marker }
+                    Text("比較點：" + formatTime(marker))
+                    Text("之前：" + describe(average(before)))
+                    Text("之後：" + describe(average(after)))
+                }
+                OutlinedButton(onClick = {
+                    store.markerMs = System.currentTimeMillis()
+                    marker = store.markerMs
+                }) { Text(if (marker == 0L) "設定比較點" else "重設比較點為現在") }
+            }
+        }
+    }
+
+    private fun describe(a: Average?): String =
+        if (a == null) "尚無紀錄"
+        else "每小時 %.2f%%、深度睡眠 %.0f%%（%d 筆，%.1f 小時）"
+            .format(a.percentPerHour, a.deepSleep * 100, a.count, a.hours)
+
+    private fun formatTime(ms: Long): String =
+        SimpleDateFormat("MM/dd HH:mm", Locale.TAIWAN).format(Date(ms))
+
+    private fun exportCsv() {
+        val file = dumpFile(this, "standby.csv")
+        file.parentFile?.mkdirs()
+        file.writeText(toCsv(sessions))
+        val uri = FileProvider.getUriForFile(this, "$packageName.files", file)
+        val send = Intent(Intent.ACTION_SEND).apply {
+            type = "text/csv"
+            putExtra(Intent.EXTRA_STREAM, uri)
+            clipData = ClipData.newRawUri(null, uri)
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+        startActivity(Intent.createChooser(send, "匯出紀錄"))
     }
 
     @androidx.compose.runtime.Composable
@@ -160,7 +213,7 @@ class MainActivity : ComponentActivity() {
 
     @androidx.compose.runtime.Composable
     private fun SessionCard(s: Session) {
-        val time = SimpleDateFormat("MM/dd HH:mm", Locale.TAIWAN).format(Date(s.startWallMs))
+        val time = formatTime(s.startWallMs)
         val minutes = s.durationMs / 60_000
         Card(Modifier.fillMaxWidth().clickable { selected = s }) {
             Column(Modifier.padding(16.dp)) {

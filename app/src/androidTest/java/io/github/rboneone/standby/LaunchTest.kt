@@ -61,7 +61,10 @@ class LaunchTest {
             compose.onNode(hasScrollAction()).performScrollToNode(hasText("查看 App 排行 ›"))
             compose.onNodeWithText("查看 App 排行 ›").performClick()
             compose.waitUntil(10_000) {
-                runCatching { compose.onNodeWithText("網路流量（估計）").assertExists() }.isSuccess
+                runCatching {
+                    compose.onNode(hasScrollAction())
+                        .performScrollToNode(hasText("網路流量（估計）"))
+                }.isSuccess
             }
             // LazyColumn 只繪製可見項目，要捲到才找得到
             compose.onNode(hasScrollAction()).performScrollToNode(hasText("前景服務執行時間"))
@@ -73,6 +76,18 @@ class LaunchTest {
             compose.onNodeWithText("深度分析（Shizuku）").performClick()
             compose.onNodeWithText("重新檢查").assertExists()
         }
+    }
+
+    @Test fun comparesAroundMarker() {
+        store.markerMs = 0
+        store.add(Session(0, 3_600_000, 600_000, 80, 78, 100_000))
+        ActivityScenario.launch(MainActivity::class.java).use {
+            compose.onNode(hasScrollAction()).performScrollToNode(hasText("設定比較點"))
+            compose.onNodeWithText("設定比較點").performClick()
+            compose.onNodeWithText("之後：尚無紀錄").assertExists()
+            compose.onNode(hasScrollAction()).performScrollToNode(hasText("匯出紀錄（CSV）"))
+        }
+        store.markerMs = 0
     }
 
     @Test fun opensWhileRecording() {

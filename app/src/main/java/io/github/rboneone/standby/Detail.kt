@@ -3,6 +3,7 @@ package io.github.rboneone.standby
 import android.content.Intent
 import android.provider.Settings
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -10,6 +11,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Button
+import androidx.compose.material3.Card
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
@@ -52,6 +54,16 @@ fun DetailScreen(
     ) {
         item { OutlinedButton(onClick = onBack) { Text("返回") } }
         item { Text(session.levelText(), style = MaterialTheme.typography.titleMedium) }
+        val data = report
+        items(
+            diagnoseSession(
+                session,
+                data?.traffic?.sumOf { it.mobile } ?: 0,
+                data?.services.orEmpty()
+                    .filter { it.name != context.getString(R.string.app_name) }
+                    .map { it.name to it.ms },
+            )
+        ) { FindingCard(it) }
         if (!hasAccess) {
             item {
                 Text("需要「使用情形存取權」才能看到各 App 的活動。若開關是灰色的：到 App 資訊頁右上角選單，點「允許受限制的設定」，再回來開啟。")
@@ -80,7 +92,6 @@ fun DetailScreen(
             error?.let { item { Text(it, color = MaterialTheme.colorScheme.error) } }
             return@LazyColumn
         }
-        val data = report
         if (data == null) {
             item { Text("讀取中…") }
             return@LazyColumn
@@ -98,6 +109,16 @@ fun DetailScreen(
                 "以上是活動線索，不等於耗電量。流量依系統的時段統計換算，短區間誤差較大。",
                 style = MaterialTheme.typography.bodySmall,
             )
+        }
+    }
+}
+
+@Composable
+fun FindingCard(finding: Finding) {
+    Card(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(12.dp)) {
+            Text(finding.title, style = MaterialTheme.typography.titleSmall)
+            Text(finding.advice, style = MaterialTheme.typography.bodySmall)
         }
     }
 }

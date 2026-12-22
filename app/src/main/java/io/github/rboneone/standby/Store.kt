@@ -12,6 +12,11 @@ class Store(context: Context) {
         get() = prefs.getBoolean("enabled", false)
         set(value) = prefs.edit().putBoolean("enabled", value).apply()
 
+    /** 比較點時間；0 表示未設定。 */
+    var markerMs: Long
+        get() = prefs.getLong("marker", 0)
+        set(value) = prefs.edit().putLong("marker", value).apply()
+
     var pluggedSinceStart: Boolean
         get() = prefs.getBoolean("plugged", false)
         set(value) = prefs.edit().putBoolean("plugged", value).apply()

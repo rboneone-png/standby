@@ -3,6 +3,7 @@ package io.github.rboneone.standby
 import android.content.ClipData
 import android.content.Context
 import android.content.Intent
+import android.os.SystemClock
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -110,6 +111,16 @@ fun DeepScreen(modifier: Modifier, onBack: () -> Unit) {
 
 private fun LazyListScope.results(context: Context, report: DeepReport) {
     val stats = report.stats
+    item { Heading("判斷") }
+    items(
+        diagnoseDumps(
+            stats,
+            report.alarms,
+            SystemClock.elapsedRealtime(),
+            lockName = { it.uid?.let { uid -> uidName(context, uid) } ?: it.name },
+            appName = { appName(context, it) },
+        )
+    ) { FindingCard(it) }
     item { Text("以下是系統上次重置統計（通常是上次充電）以來的累計。") }
     items(stats.summary) { Text(it, style = MaterialTheme.typography.bodySmall) }
     section("App 喚醒鎖（讓 CPU 不睡）", stats.appWakeLocks) {
