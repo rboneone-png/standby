@@ -32,22 +32,30 @@ class DumpParserTest {
         assertEquals("57:qcom,smd: wifi", r.wakeupReasons[0].name)
     }
 
+    // 取自 Android 16 模擬器的實際輸出格式
     @Test fun parsesPowerUse() {
-        val dump = """
-          Estimated power use (mAh):
-            Capacity: 5000, Computed drain: 120, actual drain: 100-150
-            Global
-              screen: 50.0 apps: 40.0
-            UID u0a123: 3.5 fg: 1.0 (5m 3s 2ms) bg: 2.5 ( cpu=3.5 (1m 0s) )
-            UID 1000: 12.0 ( cpu=12.0 )
-            UID u0a5: 0 ( cpu=0 )
-
-          All partial wake locks:
-          UID u0a999: 99.0
-        """.trimIndent()
+        val dump = listOf(
+            "  Estimated power use (mAh):",
+            "    Capacity: 10.0, Computed drain: 0, actual drain: 0",
+            "    Global",
+            "      cpu: 0.000283 apps: 0.000257 duration: 10s 190ms ",
+            "      (on battery, screen off/doze)",
+            "      cpu: 0.000283 apps: 0.000257 duration: 10s 190ms ",
+            "  UID u0a147: 5.0 bg: 1.0 fgs: 4.0 (10s 546ms) ",
+            "      cpu=1.0 cpu:fgs=1.0 sensors=4.0 sensors:bg=1.0",
+            "      (on battery, screen on) sensors=3.5 sensors:bg=1.0",
+            "      (on battery, screen off/doze) cpu=1.0 cpu:fgs=1.0 sensors=0.5 sensors:fgs=0.5",
+            "",
+            "  UID 1000: 2.0 bg: 2.0 ",
+            "      cpu=2.0 cpu:bg=2.0",
+            "      (on battery, screen off/doze) cpu=2.0 cpu:bg=2.0",
+            "  UID u0a5: 0 ",
+            "  All partial wake locks:",
+            "  UID u0a999: 99.0",
+        )
         assertEquals(
-            listOf(PowerUse(1000, 12.0), PowerUse(10123, 3.5)),
-            parseBatteryStats(dump.lineSequence()).powerUse,
+            listOf(PowerUse(1000, 2.0, 2.0), PowerUse(10147, 5.0, 1.5)),
+            parseBatteryStats(dump.asSequence()).powerUse,
         )
     }
 

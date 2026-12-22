@@ -6,8 +6,8 @@ data class WakeSource(val uid: Int?, val name: String, val ms: Long, val count: 
 /** 鬧鐘喚醒次數，依套件彙總。 */
 data class AlarmWakeups(val pkg: String, val count: Int)
 
-/** 系統估算的單一 UID 耗電量。 */
-data class PowerUse(val uid: Int, val mah: Double)
+/** 系統估算的單一 UID 耗電量；[screenOffMah] 是其中熄屏時的部分。 */
+data class PowerUse(val uid: Int, val mah: Double, val screenOffMah: Double = 0.0)
 
 data class BatteryStatsReport(
     val summary: List<String>,
@@ -22,6 +22,9 @@ private val APP_LOCK = Regex("""^\s*Wake lock (\S+) (.+): $DURATION\((\d+) times
 private val KERNEL_LOCK = Regex("""^\s*Kernel Wake lock (.+?)\s*: $DURATION\((\d+) times\)""")
 private val REASON = Regex("""^\s*Wakeup reason (.+): $DURATION\((\d+) times\)""")
 private val POWER_UID = Regex("""^\s*UID (\S+): ([0-9.]+(?:E-?\d+)?)""", RegexOption.IGNORE_CASE)
+// 只取元件總量（cpu=、sensors=…）；cpu:fg= 之類是細項，不可重複加總
+private val COMPONENT = Regex("""\s[a-z_]+=([0-9.]+(?:E-?\d+)?)""")
+private const val SCREEN_OFF_LINE = "(on battery, screen off"
 private val PART = Regex("""(\d+)(ms|d|h|m|s)""")
 private val SUMMARY_PREFIXES = listOf(
     "Time on battery:", "Time on battery screen off:", "Total run time:",
@@ -58,21 +61,30 @@ fun parseBatteryStats(lines: Sequence<String>): BatteryStatsReport {
     val apps = LinkedHashMap<Pair<Int?, String>, WakeSource>()
     val kernel = LinkedHashMap<String, WakeSource>()
     val reasons = LinkedHashMap<String, WakeSource>()
-    val power = LinkedHashMap<Int, Double>()
+    val power = LinkedHashMap<Int, PowerUse>()
     var powerIndent = -1 // 「Estimated power use」區段的縮排；-1 表示不在區段內
+    var powerUid: Int? = null
     for (line in lines) {
         val trimmed = line.trim()
         val indent = line.indexOfFirst { !it.isWhitespace() }
         if (trimmed.startsWith("Estimated power use")) {
             powerIndent = indent
-        } else if (powerIndent >= 0) {
-            if (trimmed.isEmpty() || indent <= powerIndent) {
+            powerUid = null
+        } else if (powerIndent >= 0 && trimmed.isNotEmpty()) {
+            val uidLine = POWER_UID.find(line)
+            // Android 16 的 UID 行與標題同一縮排，所以不能只看縮排判斷區段結束
+            if (indent < powerIndent || (indent == powerIndent && uidLine == null)) {
                 powerIndent = -1
-            } else {
-                POWER_UID.find(line)?.let { m ->
-                    val uid = parseUid(m.groupValues[1])
-                    val mah = m.groupValues[2].toDoubleOrNull()
-                    if (uid != null && mah != null && mah > 0) power.putIfAbsent(uid, mah)
+            } else if (uidLine != null) {
+                val uid = parseUid(uidLine.groupValues[1])
+                val mah = uidLine.groupValues[2].toDoubleOrNull()
+                powerUid = uid?.takeIf { mah != null && mah > 0 && it !in power }
+                powerUid?.let { power[it] = PowerUse(it, mah!!) }
+            } else if (trimmed.startsWith(SCREEN_OFF_LINE)) {
+                powerUid?.let { uid ->
+                    val off = COMPONENT.findAll(trimmed.substringAfter(')'))
+                        .sumOf { it.groupValues[1].toDoubleOrNull() ?: 0.0 }
+                    power[uid] = power.getValue(uid).copy(screenOffMah = off)
                 }
             }
         }
@@ -99,7 +111,9 @@ fun parseBatteryStats(lines: Sequence<String>): BatteryStatsReport {
         sorted(apps),
         sorted(kernel),
         reasons.values.sortedByDescending { it.count },
-        power.map { PowerUse(it.key, it.value) }.sortedByDescending { it.mah },
+        power.values.sortedWith(
+            compareByDescending<PowerUse> { it.screenOffMah }.thenByDescending { it.mah }
+        ),
     )
 }
 

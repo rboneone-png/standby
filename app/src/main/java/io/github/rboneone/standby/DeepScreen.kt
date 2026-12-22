@@ -123,15 +123,16 @@ private fun LazyListScope.results(context: Context, report: DeepReport) {
     ) { FindingCard(it) }
     item { Text("以下是系統上次重置統計（通常是上次充電）以來的累計。") }
     items(stats.summary) { Text(it, style = MaterialTheme.typography.bodySmall) }
-    section("耗電排行（上次充電以來）", stats.powerUse, limit = 15) {
-        uidName(context, it.uid) to "%.1f mAh".format(it.mah)
+    val hasScreenOff = stats.powerUse.any { it.screenOffMah > 0 }
+    section(
+        if (hasScreenOff) "熄屏耗電排行（上次充電以來）" else "耗電排行（上次充電以來，含亮屏）",
+        stats.powerUse,
+        limit = 15,
+    ) {
+        uidName(context, it.uid) to
+            if (hasScreenOff) "${mah(it.screenOffMah)}（總 ${mah(it.mah)}）" else mah(it.mah)
     }
-    item {
-        Text(
-            "系統估算值，包含亮屏使用期間的耗電，適合比大小。",
-            style = MaterialTheme.typography.bodySmall,
-        )
-    }
+    item { Text("單位 mAh，系統估算值，適合比大小。", style = MaterialTheme.typography.bodySmall) }
     section("App 喚醒鎖（讓 CPU 不睡）", stats.appWakeLocks) {
         "${it.uid?.let { uid -> uidName(context, uid) } ?: "?"}\n${it.name}" to
             "${formatDuration(it.ms)} · ${it.count} 次"
@@ -153,6 +154,8 @@ private fun LazyListScope.results(context: Context, report: DeepReport) {
         }
     }
 }
+
+private fun mah(value: Double) = if (value < 0.1) "<0.1" else "%.1f".format(value)
 
 private fun <T> LazyListScope.section(
     title: String,

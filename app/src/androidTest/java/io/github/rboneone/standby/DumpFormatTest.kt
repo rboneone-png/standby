@@ -54,7 +54,7 @@ class DumpFormatTest {
                 "power use not parsed:\n" +
                     dump.substringAfter("Estimated power use", "(section missing)").lines()
                         .take(60).joinToString(" | "),
-                stats.powerUse.isNotEmpty(),
+                stats.powerUse.any { it.screenOffMah > 0 },
             )
             assertTrue("no summary", stats.summary.isNotEmpty())
             val alarms = shell("dumpsys alarm")
