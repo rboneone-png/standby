@@ -1,9 +1,12 @@
 package io.github.rboneone.standby
 
 import android.content.Context
+import androidx.compose.ui.test.hasScrollAction
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToNode
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -57,8 +60,10 @@ class LaunchTest {
         ActivityScenario.launch(MainActivity::class.java).use {
             compose.onNodeWithText("查看 App 排行 ›").performClick()
             compose.waitUntil(10_000) {
-                runCatching { compose.onNodeWithText("前景服務執行時間").assertExists() }.isSuccess
+                runCatching { compose.onNodeWithText("網路流量（估計）").assertExists() }.isSuccess
             }
+            // LazyColumn 只繪製可見項目，要捲到才找得到
+            compose.onNode(hasScrollAction()).performScrollToNode(hasText("前景服務執行時間"))
         }
     }
 
