@@ -26,6 +26,10 @@ data class Session(
     val averageMa: Double? get() =
         if (usedUah > 0) usedUah / 1000.0 * 3_600_000.0 / durationMs else null
 
+    /** 百分比符號不可放進 format 字串以外的部分，否則會丟出例外。 */
+    fun levelText(): String =
+        "電量 $startLevel% → $endLevel%（每小時 ${"%.2f".format(percentPerHour)}%）"
+
     fun toLine(): String =
         listOf(startWallMs, durationMs, awakeMs, startLevel, endLevel, usedUah).joinToString(",")
 

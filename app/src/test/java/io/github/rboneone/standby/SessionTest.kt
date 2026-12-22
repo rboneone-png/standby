@@ -28,6 +28,10 @@ class SessionTest {
         assertNull(Session.between(start.copy(chargeUah = 0), end, false)!!.averageMa)
     }
 
+    @Test fun formatsLevelText() {
+        assertEquals("電量 80% → 76%（每小時 2.00%）", Session.between(start, end, false)!!.levelText())
+    }
+
     @Test fun roundTripsThroughText() {
         val s = Session.between(start, end, false)!!
         assertEquals(s, Session.fromLine(s.toLine()))

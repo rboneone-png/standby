@@ -140,7 +140,7 @@ class MainActivity : ComponentActivity() {
                     "$time · ${minutes / 60} 小時 ${minutes % 60} 分",
                     style = MaterialTheme.typography.titleMedium,
                 )
-                Text("電量 ${s.startLevel}% → ${s.endLevel}%（每小時 %.2f%%）".format(s.percentPerHour))
+                Text(s.levelText())
                 Text("深度睡眠 %.0f%%".format(s.deepSleepRatio * 100))
                 s.averageMa?.let { Text("平均電流 %.0f mA".format(it)) }
             }

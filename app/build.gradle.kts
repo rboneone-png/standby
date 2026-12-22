@@ -17,6 +17,7 @@ android {
         targetSdk = 36
         versionName = appVersion
         versionCode = major * 10000 + minor * 100 + patch
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
     // 自用 App：固定金鑰放在 repo，確保新版能直接覆蓋安裝。
@@ -53,4 +54,7 @@ dependencies {
     implementation("androidx.activity:activity-compose:1.11.0")
     implementation("androidx.core:core-ktx:1.17.0")
     testImplementation("junit:junit:4.13.2")
+    androidTestImplementation("androidx.test:core:1.7.0")
+    androidTestImplementation("androidx.test:runner:1.7.0")
+    androidTestImplementation("androidx.test.ext:junit:1.3.0")
 }
