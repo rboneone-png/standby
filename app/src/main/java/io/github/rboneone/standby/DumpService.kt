@@ -10,6 +10,14 @@ class DumpService : IDumpService.Stub() {
         exitProcess(0)
     }
 
+    /** 只授權本 App 使用情形存取權；使用者按下按鈕時才執行。 */
+    override fun grantUsageAccess() {
+        val exit = ProcessBuilder(
+            "appops", "set", "io.github.rboneone.standby", "GET_USAGE_STATS", "allow"
+        ).start().waitFor()
+        check(exit == 0) { "appops exit $exit" }
+    }
+
     override fun dump(which: Int): ParcelFileDescriptor {
         val command = when (which) {
             BATTERY_STATS -> listOf("dumpsys", "batterystats", "--charged")

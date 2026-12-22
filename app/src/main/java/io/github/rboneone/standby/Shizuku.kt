@@ -31,8 +31,8 @@ fun dumpFile(context: Context, name: String) = File(File(context.cacheDir, "dump
 const val STATS_FILE = "batterystats.txt"
 const val ALARM_FILE = "alarm.txt"
 
-/** 透過 Shizuku 把系統傾印寫到快取檔案。 */
-suspend fun collectDumps(context: Context) {
+/** 綁定 Shizuku 使用者服務，執行 [block] 後解除。 */
+private suspend fun <T> withDumpService(context: Context, block: suspend (IDumpService) -> T): T {
     val version = context.packageManager.getPackageInfo(context.packageName, 0).longVersionCode
     val args = Shizuku.UserServiceArgs(
         ComponentName(context.packageName, DumpService::class.java.name)
@@ -54,17 +54,23 @@ suspend fun collectDumps(context: Context) {
                 }.also { Shizuku.bindUserService(args, it) }
             }
         }
-        withContext(Dispatchers.IO) {
-            dumpFile(context, "").mkdirs()
-            for ((which, name) in listOf(
-                DumpService.BATTERY_STATS to STATS_FILE, DumpService.ALARMS to ALARM_FILE,
-            )) {
-                ParcelFileDescriptor.AutoCloseInputStream(service.dump(which)).use { input ->
-                    dumpFile(context, name).outputStream().use { input.copyTo(it) }
-                }
-            }
-        }
+        return withContext(Dispatchers.IO) { block(service) }
     } finally {
         connection?.let { runCatching { Shizuku.unbindUserService(args, it, true) } }
     }
 }
+
+/** 透過 Shizuku 把系統傾印寫到快取檔案。 */
+suspend fun collectDumps(context: Context) = withDumpService(context) { service ->
+    dumpFile(context, "").mkdirs()
+    for ((which, name) in listOf(
+        DumpService.BATTERY_STATS to STATS_FILE, DumpService.ALARMS to ALARM_FILE,
+    )) {
+        ParcelFileDescriptor.AutoCloseInputStream(service.dump(which)).use { input ->
+            dumpFile(context, name).outputStream().use { input.copyTo(it) }
+        }
+    }
+}
+
+suspend fun grantUsageAccess(context: Context) =
+    withDumpService(context) { it.grantUsageAccess() }

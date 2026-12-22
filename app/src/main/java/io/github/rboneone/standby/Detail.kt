@@ -15,18 +15,31 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.produceState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 private const val TOP = 15
 
 @Composable
-fun DetailScreen(session: Session, hasAccess: Boolean, modifier: Modifier, onBack: () -> Unit) {
+fun DetailScreen(
+    session: Session,
+    hasAccess: Boolean,
+    modifier: Modifier,
+    onAccessChanged: () -> Unit,
+    onBack: () -> Unit,
+) {
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var error by remember { mutableStateOf<String?>(null) }
     val report by produceState<AppReport?>(null, session, hasAccess) {
         value = if (!hasAccess) null else withContext(Dispatchers.IO) {
             loadReport(context, session.startWallMs, session.startWallMs + session.durationMs)
@@ -48,6 +61,23 @@ fun DetailScreen(session: Session, hasAccess: Boolean, modifier: Modifier, onBac
                     context.startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS))
                 }) { Text("前往授權") }
             }
+            item {
+                if (shizukuState() == ShizukuState.READY) {
+                    OutlinedButton(onClick = {
+                        scope.launch {
+                            try {
+                                grantUsageAccess(context)
+                                onAccessChanged()
+                            } catch (e: Exception) {
+                                error = "授權失敗：${e.message}"
+                            }
+                        }
+                    }) { Text("用 Shizuku 授權") }
+                } else {
+                    Text("也可以先到「深度分析」啟動並授權 Shizuku，再回來用一鍵授權。")
+                }
+            }
+            error?.let { item { Text(it, color = MaterialTheme.colorScheme.error) } }
             return@LazyColumn
         }
         val data = report

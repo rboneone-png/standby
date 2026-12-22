@@ -85,9 +85,12 @@ class MainActivity : ComponentActivity() {
             val session = selected
             if (session != null) {
                 BackHandler { selected = null }
-                DetailScreen(session, hasAccess, Modifier.fillMaxSize().padding(insets)) {
-                    selected = null
-                }
+                DetailScreen(
+                    session,
+                    hasAccess,
+                    Modifier.fillMaxSize().padding(insets),
+                    onAccessChanged = { hasAccess = hasUsageAccess(this@MainActivity) },
+                ) { selected = null }
                 return@Scaffold
             }
             LazyColumn(
