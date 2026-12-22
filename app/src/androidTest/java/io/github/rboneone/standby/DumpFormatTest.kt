@@ -23,14 +23,18 @@ class DumpFormatTest {
         try {
             shell("dumpsys battery unplug")
             shell("dumpsys batterystats --reset")
+            // 喚醒鎖時間只在未充電且熄屏時累計
+            shell("input keyevent KEYCODE_SLEEP")
+            Thread.sleep(2000)
             val lock = power.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "standby:test")
             lock.acquire(10_000)
             Thread.sleep(3000)
             lock.release()
+            Thread.sleep(1000)
             val dump = shell("dumpsys batterystats --charged")
             val stats = parseBatteryStats(dump.lineSequence())
             assertTrue(
-                "wake lock not parsed:\n" + dump.lines().filter { "standby" in it }.joinToString("\n"),
+                "wake lock not parsed:\n" + dump.lines().filter { "standby" in it || "screen off" in it }.joinToString("\n"),
                 stats.appWakeLocks.any { it.name == "standby:test" && it.ms >= 2000 },
             )
             assertTrue("no summary", stats.summary.isNotEmpty())
@@ -41,6 +45,8 @@ class DumpFormatTest {
             )
         } finally {
             shell("dumpsys battery reset")
+            shell("input keyevent KEYCODE_WAKEUP")
+            shell("wm dismiss-keyguard")
         }
     }
 }
