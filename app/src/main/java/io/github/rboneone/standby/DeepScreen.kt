@@ -123,6 +123,15 @@ private fun LazyListScope.results(context: Context, report: DeepReport) {
     ) { FindingCard(it) }
     item { Text("以下是系統上次重置統計（通常是上次充電）以來的累計。") }
     items(stats.summary) { Text(it, style = MaterialTheme.typography.bodySmall) }
+    section("耗電排行（上次充電以來）", stats.powerUse, limit = 15) {
+        uidName(context, it.uid) to "%.1f mAh".format(it.mah)
+    }
+    item {
+        Text(
+            "系統估算值，包含亮屏使用期間的耗電，適合比大小。",
+            style = MaterialTheme.typography.bodySmall,
+        )
+    }
     section("App 喚醒鎖（讓 CPU 不睡）", stats.appWakeLocks) {
         "${it.uid?.let { uid -> uidName(context, uid) } ?: "?"}\n${it.name}" to
             "${formatDuration(it.ms)} · ${it.count} 次"
@@ -148,11 +157,12 @@ private fun LazyListScope.results(context: Context, report: DeepReport) {
 private fun <T> LazyListScope.section(
     title: String,
     rows: List<T>,
+    limit: Int = TOP,
     text: (T) -> Pair<String, String>,
 ) {
     item { Heading(title) }
     if (rows.isEmpty()) item { Text("沒有資料") }
-    items(rows.take(TOP)) {
+    items(rows.take(limit)) {
         val (name, value) = text(it)
         Line(name, value)
     }

@@ -50,6 +50,11 @@ class DumpFormatTest {
             )
             val unparsed = timed.filter { parseBatteryStats(sequenceOf(it)).appWakeLocks.isEmpty() }
             assertTrue("unparsed:\n" + unparsed.joinToString("\n"), unparsed.isEmpty())
+            assertTrue(
+                "power use not parsed:\n" +
+                    dump.substringAfter("Estimated power use", "(section missing)").take(2000),
+                stats.powerUse.isNotEmpty(),
+            )
             assertTrue("no summary", stats.summary.isNotEmpty())
             val alarms = shell("dumpsys alarm")
             assertTrue(

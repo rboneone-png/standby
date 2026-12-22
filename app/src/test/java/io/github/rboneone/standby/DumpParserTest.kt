@@ -32,6 +32,25 @@ class DumpParserTest {
         assertEquals("57:qcom,smd: wifi", r.wakeupReasons[0].name)
     }
 
+    @Test fun parsesPowerUse() {
+        val dump = """
+          Estimated power use (mAh):
+            Capacity: 5000, Computed drain: 120, actual drain: 100-150
+            Global
+              screen: 50.0 apps: 40.0
+            UID u0a123: 3.5 fg: 1.0 (5m 3s 2ms) bg: 2.5 ( cpu=3.5 (1m 0s) )
+            UID 1000: 12.0 ( cpu=12.0 )
+            UID u0a5: 0 ( cpu=0 )
+
+          All partial wake locks:
+          UID u0a999: 99.0
+        """.trimIndent()
+        assertEquals(
+            listOf(PowerUse(1000, 12.0), PowerUse(10123, 3.5)),
+            parseBatteryStats(dump.lineSequence()).powerUse,
+        )
+    }
+
     @Test fun parsesAlarms() {
         val dump = """
           Alarm Stats:

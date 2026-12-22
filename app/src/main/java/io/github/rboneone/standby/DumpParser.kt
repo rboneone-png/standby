@@ -6,17 +6,22 @@ data class WakeSource(val uid: Int?, val name: String, val ms: Long, val count: 
 /** 鬧鐘喚醒次數，依套件彙總。 */
 data class AlarmWakeups(val pkg: String, val count: Int)
 
+/** 系統估算的單一 UID 耗電量。 */
+data class PowerUse(val uid: Int, val mah: Double)
+
 data class BatteryStatsReport(
     val summary: List<String>,
     val appWakeLocks: List<WakeSource>,
     val kernelWakeLocks: List<WakeSource>,
     val wakeupReasons: List<WakeSource>,
+    val powerUse: List<PowerUse> = emptyList(),
 )
 
 private const val DURATION = """((?:\d+(?:ms|d|h|m|s) )+)"""
 private val APP_LOCK = Regex("""^\s*Wake lock (\S+) (.+): $DURATION\((\d+) times\)""")
 private val KERNEL_LOCK = Regex("""^\s*Kernel Wake lock (.+?)\s*: $DURATION\((\d+) times\)""")
 private val REASON = Regex("""^\s*Wakeup reason (.+): $DURATION\((\d+) times\)""")
+private val POWER_UID = Regex("""^\s*UID (\S+): ([0-9.]+(?:E-?\d+)?)""", RegexOption.IGNORE_CASE)
 private val PART = Regex("""(\d+)(ms|d|h|m|s)""")
 private val SUMMARY_PREFIXES = listOf(
     "Time on battery:", "Time on battery screen off:", "Total run time:",
@@ -53,8 +58,24 @@ fun parseBatteryStats(lines: Sequence<String>): BatteryStatsReport {
     val apps = LinkedHashMap<Pair<Int?, String>, WakeSource>()
     val kernel = LinkedHashMap<String, WakeSource>()
     val reasons = LinkedHashMap<String, WakeSource>()
+    val power = LinkedHashMap<Int, Double>()
+    var powerIndent = -1 // 「Estimated power use」區段的縮排；-1 表示不在區段內
     for (line in lines) {
         val trimmed = line.trim()
+        val indent = line.indexOfFirst { !it.isWhitespace() }
+        if (trimmed.startsWith("Estimated power use")) {
+            powerIndent = indent
+        } else if (powerIndent >= 0) {
+            if (trimmed.isEmpty() || indent <= powerIndent) {
+                powerIndent = -1
+            } else {
+                POWER_UID.find(line)?.let { m ->
+                    val uid = parseUid(m.groupValues[1])
+                    val mah = m.groupValues[2].toDoubleOrNull()
+                    if (uid != null && mah != null && mah > 0) power.putIfAbsent(uid, mah)
+                }
+            }
+        }
         SUMMARY_PREFIXES.firstOrNull { trimmed.startsWith(it) }?.let {
             summary.putIfAbsent(it, trimmed)
         }
@@ -78,6 +99,7 @@ fun parseBatteryStats(lines: Sequence<String>): BatteryStatsReport {
         sorted(apps),
         sorted(kernel),
         reasons.values.sortedByDescending { it.count },
+        power.map { PowerUse(it.key, it.value) }.sortedByDescending { it.mah },
     )
 }
 
