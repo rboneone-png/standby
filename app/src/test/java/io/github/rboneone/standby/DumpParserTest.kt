@@ -15,6 +15,7 @@ class DumpParserTest {
           All partial wake locks:
           Wake lock u0a123 *job*/com.x/.Sync: 5m 3s 200ms (100 times) max=900 actual=303200 realtime
           Wake lock 1000 *alarm*: 10s 0ms (7 times) realtime
+          Wake lock u0a144 GCM_READ realtime
           All wakeup reasons:
           Wakeup reason 57:qcom,smd: wifi: 1s 200ms (30 times) realtime
           Wakeup reason unknown: 9s 0ms (2 times) realtime

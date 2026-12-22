@@ -42,8 +42,13 @@ class DumpFormatTest {
             val context = dump.lines()
                 .filter { "Wake lock" in it || "wake lock" in it || "screen off" in it }
                 .take(40).joinToString("\n")
-            assertTrue("no partial wake lock section:\n$context", section.isNotEmpty())
-            val unparsed = section.filter { parseBatteryStats(sequenceOf(it)).appWakeLocks.isEmpty() }
+            // 時間為 0 的項目只印名稱，本來就不列入
+            val timed = section.filter { "times)" in it }
+            assertTrue(
+                "no timed wake lock:\n" + section.joinToString("\n") + "\n---\n" + context,
+                timed.isNotEmpty(),
+            )
+            val unparsed = timed.filter { parseBatteryStats(sequenceOf(it)).appWakeLocks.isEmpty() }
             assertTrue("unparsed:\n" + unparsed.joinToString("\n"), unparsed.isEmpty())
             assertTrue("no summary", stats.summary.isNotEmpty())
             val alarms = shell("dumpsys alarm")
